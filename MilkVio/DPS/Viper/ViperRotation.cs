@@ -25,8 +25,9 @@ using ActionType = PromeRotation.Data.ActionType;
 namespace MilkVio.DPS.Viper;
 
 [RotationMetadata((uint)Job.VPR, "冬十二蛇", "MilkVio", GlobalVersion.Version, ContentScope = AcrContentScope.HighEnd)]
-public class ViperRotation : IRotation
+public class ViperRotation : IRotation, IRotationLifecycle
 {
+    private readonly MeleePositionalIndicator _positionals = new();
     private readonly IRotationEventHandler _eventHandler = new ViperRotationEventHandler();
     public IRotationEventHandler GetEventHandler() => _eventHandler;
 
@@ -50,6 +51,7 @@ public class ViperRotation : IRotation
         {ViperQt.真北, true},
         
         {ViperQt.TP身位, false},
+        {MeleePositionalIndicator.QtName, true},
     };
     public static IReadOnlyDictionary<string, Type> Openers { get; } = new Dictionary<string, Type>
     {
@@ -116,6 +118,9 @@ public class ViperRotation : IRotation
         HotkeyManager.Instance.AddHotkeyPanel(hotkeyPanel);
     }
 
+    public void OnEnterAcr() => _positionals.Start(() => PositionalResolverPreview.Read(_gcdResolvers));
+    public void OnExitAcr() => _positionals.Stop();
+
     public IOpener? GetOpener()
     {
         if (!PromeSettings.Instance.GetQt(ViperQt.启用起手) || Core.Me == null)
@@ -140,10 +145,10 @@ public class ViperRotation : IRotation
         {
             if (resolver.Check().Success)
             {
-                return resolver.GetAction();
+                return _positionals.Observe(resolver.GetAction());
             }
         }
-        return null;
+        return _positionals.Observe(null);
     }
 
     public PAction? NextOffGcd()
@@ -217,12 +222,14 @@ public class ViperRotation : IRotation
                 DrawDev();
                 ImGui.EndTabItem();
             }
+            ImGui.EndTabBar();
         }
     }
 
     private void DrawGeneral()
     {
         _openerSelector.DrawCombo("起手选择", Openers);
+        _positionals.DrawSettings();
     }
 
     private static readonly Vector4 GreenText = new(0f, 1f, 0f, 1f);

@@ -25,6 +25,7 @@ namespace MilkVio.DPS.Reaper;
 [RotationMetadata((uint)Job.RPR, "自用钐镰客", "MilkVio", GlobalVersion.Version, ContentScope = AcrContentScope.HighEnd)]
 public class ReaperRotation : IRotation, IRotationLifecycle
 {
+    private readonly MeleePositionalIndicator _positionals = new();
     private readonly IRotationEventHandler _eventHandler = new ReaperRotationEventHandler();
     public IRotationEventHandler GetEventHandler() => _eventHandler;
 
@@ -64,6 +65,7 @@ public class ReaperRotation : IRotation, IRotationLifecycle
         {ReaperQt.AOE, false},
         {ReaperQt.勾刃, true},
         {ReaperQt.真北, true},
+        {MeleePositionalIndicator.QtName, true},
     };
     private static readonly IReadOnlyDictionary<string, Type> Level100Openers = new Dictionary<string, Type>
     {
@@ -123,7 +125,7 @@ public class ReaperRotation : IRotation, IRotationLifecycle
     }
 
     public PAction? NextAlways() => RecordSelection(ResolveAlways());
-    public PAction? NextGcd() => RecordSelection(ResolveGcd());
+    public PAction? NextGcd() => _positionals.Observe(RecordSelection(ResolveGcd()));
     public PAction? NextOffGcd() => RecordSelection(ResolveOffGcd());
 
     private static PAction? RecordSelection(PAction? action)
@@ -368,6 +370,7 @@ public class ReaperRotation : IRotation, IRotationLifecycle
     public void OnEnterAcr()
     {
         OnExitAcr();
+        _positionals.Start();
         ReaperBattleData.Instance.RenewDebugLog();
         _subscriptions.Add(PromeEventBus.OnCountdownStarted(this, () => ReaperBattleData.Instance.AutoSoulsow.Begin()));
         _subscriptions.Add(PromeEventBus.OnActionEffect(this, e =>
@@ -394,6 +397,7 @@ public class ReaperRotation : IRotation, IRotationLifecycle
 
     public void OnExitAcr()
     {
+        _positionals.Stop();
         foreach (var subscription in _subscriptions) subscription.Dispose();
         _subscriptions.Clear();
         ReaperBattleData.Instance.DebugLog.Shutdown(Environment.TickCount64);
@@ -476,6 +480,7 @@ public class ReaperRotation : IRotation, IRotationLifecycle
             ReaperSettings.Instance.勾刃倒数预读时间 = harpeAt;
         if (ImGui.Checkbox("倒计时自动播魂", ref ReaperSettings.Instance.倒计时自动播魂)
             && !ReaperSettings.Instance.倒计时自动播魂) ReaperBattleData.Instance.AutoSoulsow.Cancel();
+        _positionals.DrawSettings();
     }
 
     private void DrawDev()

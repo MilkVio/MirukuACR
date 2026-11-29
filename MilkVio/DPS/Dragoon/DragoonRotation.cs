@@ -26,8 +26,13 @@ using MilkVio.Common;
 namespace MilkVio.DPS.Dragoon;
 
 [RotationMetadata((uint)Job.DRG, "龙骑士苍天版", "MilkVio", GlobalVersion.Version, ContentScope = AcrContentScope.HighEnd)]
-public class DragoonRotation : IRotation
+public class DragoonRotation : IRotation, IRotationLifecycle
 {
+    private readonly MeleePositionalIndicator _positionals = new();
+
+    public void OnEnterAcr() => _positionals.Start(() => PositionalResolverPreview.Read(_gcdResolvers));
+    public void OnExitAcr() => _positionals.Stop();
+
     // 创建一个属于该职业的回调
     private readonly IRotationEventHandler _eventHandler = new DragoonRotationEventHandler();
     public IRotationEventHandler GetEventHandler() => _eventHandler;
@@ -57,6 +62,7 @@ public class DragoonRotation : IRotation
         {DRGQt.AOE, false},
         {DRGQt.最终爆发, false}, // todo
         {DRGQt.TP身位, false},
+        {MeleePositionalIndicator.QtName, true},
         {DRGQt.真北, true},
         {DRGQt.突进无位移, false},
     };
@@ -157,11 +163,11 @@ public class DragoonRotation : IRotation
             if (resolver.Check().Success)
             {
                 // 找到第一个满足条件的，返回它的决策结果
-                return resolver.GetAction();
+                return _positionals.Observe(resolver.GetAction());
             }
         }
         // 如果所有求解器都不满足条件，返回null
-        return null;
+        return _positionals.Observe(null);
     }
     
     public PAction? NextOffGcd()
@@ -235,6 +241,7 @@ public class DragoonRotation : IRotation
             if (ImGui.BeginTabItem("设置"))
             {
                 DrawGeneral();
+                _positionals.DrawSettings();
                 ImGui.EndTabItem();
             }
             if (ImGui.BeginTabItem("开发用"))
@@ -242,6 +249,7 @@ public class DragoonRotation : IRotation
                 DrawDev();
                 ImGui.EndTabItem();
             }
+            ImGui.EndTabBar();
         }
     }
     
