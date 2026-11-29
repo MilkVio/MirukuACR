@@ -35,6 +35,7 @@ public class SamuraiRotation : IRotation, IRotationLifecycle
     // 创建一个属于该职业的回调
     private readonly IRotationEventHandler _eventHandler;
     public IRotationEventHandler GetEventHandler() => _eventHandler;
+    private readonly MeleePositionalIndicator _positionals = new();
     
     // 管理该职业所有的决策解析器
     private readonly List<IDecisionResolver> _gcdResolvers = new();
@@ -71,6 +72,7 @@ public class SamuraiRotation : IRotation, IRotationLifecycle
         {SAMData.SAMQt.强制垫刀, false},
         {SAMData.SAMQt.AOE凑闪, false},
         {SAMData.SAMQt.延后照破, false},
+        {MeleePositionalIndicator.QtName, true},
     };
     // 起手列表
     public static IReadOnlyDictionary<string, Type> Openers { get; } = new Dictionary<string, Type>
@@ -184,10 +186,10 @@ public class SamuraiRotation : IRotation, IRotationLifecycle
     public PAction? NextGcd()
     {
         UpdateMeditation();
-        if (SamuraiMeditation.Blocking) return null;
+        if (SamuraiMeditation.Blocking) return _positionals.Observe(null);
         _automaticPrediction = true;
         UpdatePlanning();
-        return ResolveNextGcd(true);
+        return _positionals.Observe(ResolveNextGcd(true));
     }
 
     // 真北和诊断读取同一份选招，不记录第二次选择。
@@ -376,6 +378,7 @@ public class SamuraiRotation : IRotation, IRotationLifecycle
         SamuraiHiganbanaBlacklist.Changed = () => { Prediction = default; _predictionHints.Reset(); };
         Samurai100Planning.Enter();
         SamuraiTimeline.ResetSession("进入SAM");
+        _positionals.Start(() => _automaticPrediction ? SamuraiPositionalPreview.Read() : null);
         Svc.PluginInterface.UiBuilder.Draw += DrawPrediction;
         _subscriptions.Add(PromeEventBus.OnActionEffect(this, e =>
         {
@@ -420,6 +423,7 @@ public class SamuraiRotation : IRotation, IRotationLifecycle
 
     public void OnExitAcr()
     {
+        _positionals.Stop();
         Svc.PluginInterface.UiBuilder.Draw -= DrawPrediction;
         ResetPrediction();
         SamuraiTimeline.ResetSession("退出SAM");
@@ -511,6 +515,7 @@ public class SamuraiRotation : IRotation, IRotationLifecycle
             ImGui.SliderFloat("预测图标大小", ref SAMSettings.Instance.预测图标大小, 48, 144, "%.0f");
             if (ImGui.Button("重置预测位置")) SAMSettings.Instance.重置预测位置 = true;
         }
+        _positionals.DrawSettings();
     }
     
     private void DrawDev()

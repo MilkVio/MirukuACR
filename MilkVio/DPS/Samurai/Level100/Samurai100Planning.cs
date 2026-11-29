@@ -38,6 +38,13 @@ internal static class Samurai100Planning
     }
     public static bool PotionPending => _pending;
 
+    internal static bool TryReadCurrentGcd(out Samurai100State state, out uint action)
+    {
+        state = _state;
+        action = _plan?.Gcd ?? 0;
+        return _entered && _plan?.Computed == true && Now - _readAt is >= 0 and <= 250;
+    }
+
     public static void Invalidate() { _plan = null; _readAt = 0; }
 
     public static void Enter()

@@ -25,8 +25,13 @@ using PromeRotation.Windows;
 namespace MilkVio.DPS.Ninja;
 
 [RotationMetadata((uint)Job.NIN, "忍者测试版", "MilkVio", GlobalVersion.Version, ContentScope = AcrContentScope.HighEnd)]
-public class NinjaRotation : IRotation
+public class NinjaRotation : IRotation, IRotationLifecycle
 {
+    private readonly MeleePositionalIndicator _positionals = new();
+
+    public void OnEnterAcr() => _positionals.Start(() => PositionalResolverPreview.Read(_gcdResolvers));
+    public void OnExitAcr() => _positionals.Stop();
+
     // 创建一个属于该职业的回调
     private readonly IRotationEventHandler _eventHandler = new NinjaRotationEventHandler();
     public IRotationEventHandler GetEventHandler() => _eventHandler;
@@ -55,6 +60,7 @@ public class NinjaRotation : IRotation
         
         {NinjaQt.真北, true},
         {NinjaQt.TP身位, false},
+        {MeleePositionalIndicator.QtName, true},
         {NinjaQt.远离飞刀, false},
     };
     // 起手列表
@@ -166,11 +172,11 @@ public class NinjaRotation : IRotation
             if (resolver.Check().Success)
             {
                 // 找到第一个满足条件的，返回它的决策结果
-                return resolver.GetAction();
+                return _positionals.Observe(resolver.GetAction());
             }
         }
         // 如果所有求解器都不满足条件，返回null
-        return null;
+        return _positionals.Observe(null);
     }
     
     public PAction? NextOffGcd()
@@ -244,6 +250,7 @@ public class NinjaRotation : IRotation
             if (ImGui.BeginTabItem("设置"))
             {
                 DrawGeneral();
+                _positionals.DrawSettings();
                 ImGui.EndTabItem();
             }
             if (ImGui.BeginTabItem("开发用"))
@@ -251,6 +258,7 @@ public class NinjaRotation : IRotation
                 DrawDev();
                 ImGui.EndTabItem();
             }
+            ImGui.EndTabBar();
         }
     }
 

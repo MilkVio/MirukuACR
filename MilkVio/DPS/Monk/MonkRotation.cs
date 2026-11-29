@@ -23,8 +23,13 @@ using PromeRotation.Updaters;
 namespace MilkVio.DPS.Monk;
 
 [RotationMetadata((uint)Job.MNK, "Prome武僧", "MilkVio", GlobalVersion.Version, ContentScope = AcrContentScope.HighEnd)]
-public class MonkRotation : IRotation
+public class MonkRotation : IRotation, IRotationLifecycle
 {
+    private readonly MeleePositionalIndicator _positionals = new();
+
+    public void OnEnterAcr() => _positionals.Start(() => PositionalResolverPreview.Read(_gcdResolvers));
+    public void OnExitAcr() => _positionals.Stop();
+
     // 创建一个属于该职业的回调
     private readonly IRotationEventHandler _eventHandler = new MonkRotationEventHandler();
     public IRotationEventHandler GetEventHandler() => _eventHandler;
@@ -56,6 +61,7 @@ public class MonkRotation : IRotation
         { MNKQt.无目标搓必杀技, false },
         { MNKQt.真北, true },
         { MNKQt.TP身位, false },
+        { MeleePositionalIndicator.QtName, true },
         { MNKQt.不打震脚, false },
     };
     public static IReadOnlyDictionary<string, Type> Openers { get; } = new Dictionary<string, Type>
@@ -171,11 +177,11 @@ public class MonkRotation : IRotation
             if (resolver.Check().Success)
             {
                 // 找到第一个满足条件的，返回它的决策结果
-                return resolver.GetAction();
+                return _positionals.Observe(resolver.GetAction());
             }
         }
         // 如果所有求解器都不满足条件，返回null
-        return null;
+        return _positionals.Observe(null);
     }
     
     public PAction? NextOffGcd()
@@ -249,6 +255,7 @@ public class MonkRotation : IRotation
             if (ImGui.BeginTabItem("设置"))
             {
                 DrawGeneral();
+                _positionals.DrawSettings();
                 ImGui.EndTabItem();
             }
             if (ImGui.BeginTabItem("开发用"))
@@ -256,6 +263,7 @@ public class MonkRotation : IRotation
                 DrawDev();
                 ImGui.EndTabItem();
             }
+            ImGui.EndTabBar();
         }
     }
 
